@@ -2,6 +2,7 @@ from collections import OrderedDict
 
 import ibis
 import ibis.expr.datatypes as dt
+import ibis.expr.operations as ops
 import pytest
 from google.protobuf import json_format
 from ibis import _
@@ -622,3 +623,22 @@ def test_aggregation_window_how(t, compiler, bounds, how):
         stalg.Expression.WindowFunction.BoundsType.Name(bounds_type_int)
         == _window_hows[how]
     )
+
+
+def test_database_table_matches_unbound_table(compiler):
+    schema = ibis.schema([("a", "int64"), ("b", "string")])
+    db_table = ops.DatabaseTable(name="table0", schema=schema, source=None)
+    unbound = ibis.table(schema, name="table0")
+    result = to_dict(translate(db_table.to_expr().op(), compiler=compiler))
+    expected = to_dict(translate(unbound.op(), compiler=compiler))
+    assert result == expected
+    assert result["read"]["namedTable"]["names"] == ["table0"]
+
+
+def test_database_table_filter_compiles(compiler):
+    schema = ibis.schema([("a", "int64"), ("b", "string")])
+    db_table = ops.DatabaseTable(name="table0", schema=schema, source=None)
+    expr = db_table.to_expr().filter(_.a > 1).select("b")
+    plan = compiler.compile(expr)
+    read = plan.relations[0].root.input.project.input.filter.input.read
+    assert list(read.named_table.names) == ["table0"]

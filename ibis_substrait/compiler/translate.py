@@ -732,9 +732,10 @@ def struct_field(
     return child
 
 
+@translate.register(ops.DatabaseTable)
 @translate.register(ops.UnboundTable)
-def unbound_table(
-    op: ops.UnboundTable,
+def named_table(
+    op: ops.UnboundTable | ops.DatabaseTable,
     *,
     compiler: SubstraitCompiler,
     **kwargs: Any,
